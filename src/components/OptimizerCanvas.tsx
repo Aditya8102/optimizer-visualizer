@@ -46,6 +46,7 @@ const GRADIENT_ARROW_LENGTH = 18
 const GRADIENT_SAMPLE_DISTANCE = 0.4
 const LOOKAHEAD_MIN_DISTANCE = 2
 const MOMENTUM_VECTOR_SCALE = 0.25
+const HOVER_DETECTION_RADIUS = 10
 const ARROW_LINE_WIDTH = 1.5
 const ARROW_HEAD_LENGTH = 6
 const ARROW_DASH = [4, 4] as const
@@ -108,6 +109,7 @@ export const OptimizerCanvas = ({
   const heatmapRef = useRef<HTMLCanvasElement | null>(null)
   const scaleMaxRef = useRef<HTMLElement | null>(null)
   const scaleMinRef = useRef<HTMLElement | null>(null)
+  const tooltipRef = useRef<HTMLDivElement | null>(null)
   const contoursRef = useRef<Array<[number, number, number, number]>>([])
   const sizeRef = useRef<CanvasSize>({ width: 0, height: 0, dpr: 1 })
   const landscapeRef = useRef(landscape)
@@ -412,7 +414,11 @@ export const OptimizerCanvas = ({
         prevState,
         instance.hyperparams
       )
-      const grad = gradientAt(lookahead.x, lookahead.y, landscapeRef.current)
+      const gradPoint =
+        definition.lookaheadMode === 'nag'
+          ? lookahead
+          : { x: prevState.x, y: prevState.y }
+      const grad = gradientAt(gradPoint.x, gradPoint.y, landscapeRef.current)
       const next = definition.optimizer.step(
         { ...prevState, lookaheadX: lookahead.x, lookaheadY: lookahead.y },
         grad,
@@ -669,6 +675,65 @@ export const OptimizerCanvas = ({
   }, [])
 
   useEffect(() => {
+    const canvas = canvasRef.current
+    const tooltip = tooltipRef.current
+    if (!canvas || !tooltip) return
+
+    const radiusSq = HOVER_DETECTION_RADIUS * HOVER_DETECTION_RADIUS
+
+    const pickInstance = (x: number, y: number) => {
+      let best: { instance: OptimizerInstance; dist: number } | null = null
+      instancesRef.current.forEach((instance) => {
+        if (!instance.visible) return
+        const trail = runtimeRef.current.trails.get(instance.id)
+        if (!trail) return
+        for (let i = trail.length - 1; i >= 0; i -= 1) {
+          const point = trail[i]
+          const { cx, cy } = toCanvas(point.x, point.y)
+          const dx = cx - x
+          const dy = cy - y
+          const dist = dx * dx + dy * dy
+          if (dist <= radiusSq && (!best || dist < best.dist)) {
+            best = { instance, dist }
+          }
+        }
+      })
+      return best?.instance ?? null
+    }
+
+    const hideTooltip = () => {
+      tooltip.style.opacity = '0'
+      tooltip.style.transform = 'translate(-9999px, -9999px)'
+    }
+
+    const handleMove = (event: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect()
+      const x = event.clientX - rect.left
+      const y = event.clientY - rect.top
+      const instance = pickInstance(x, y)
+      if (!instance) {
+        hideTooltip()
+        return
+      }
+      tooltip.textContent = instance.label
+      tooltip.style.borderColor = instance.color
+      tooltip.style.opacity = '1'
+      tooltip.style.transform = `translate(${x + 12}px, ${y + 12}px)`
+    }
+
+    const handleLeave = () => {
+      hideTooltip()
+    }
+
+    canvas.addEventListener('mousemove', handleMove)
+    canvas.addEventListener('mouseleave', handleLeave)
+    return () => {
+      canvas.removeEventListener('mousemove', handleMove)
+      canvas.removeEventListener('mouseleave', handleLeave)
+    }
+  }, [instancesRef])
+
+  useEffect(() => {
     if (!canvasRef.current) return
     generateHeatmap()
     drawFrame()
@@ -713,6 +778,7 @@ export const OptimizerCanvas = ({
   return (
     <div className="canvas-wrap" ref={containerRef}>
       <canvas ref={canvasRef} />
+      <div className="canvas-tooltip" ref={tooltipRef} />
       <div className="elevation-scale">
         <span className="scale-title">Elevation</span>
         <div className="scale-body">

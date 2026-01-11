@@ -31,6 +31,7 @@ const DEFAULT_BETA2 = 0.999
 const DEFAULT_RMSPROP_BETA2 = 0.9
 const DEFAULT_WEIGHT_DECAY = 0.01
 const DEFAULT_NOISE = 0.1
+const DEFAULT_SGD_BATCH_SIZE = 1
 const DEFAULT_BATCH_SIZE = 32
 
 const LR_RANGE = { min: 1e-5, max: 0.2, step: 1e-5 }
@@ -100,11 +101,11 @@ export const optimizerCatalog: Record<BaseOptimizerKey, OptimizerDefinition> = {
     name: sgd.name,
     optimizer: sgd,
     baseColor: '#f78c6b',
-    description: 'Pure stochastic gradient descent with high-variance gradients.',
+    description: 'Stochastic gradient descent with batch size 1.',
     defaultParams: makeParams({
       lr: DEFAULT_LR,
       noise: DEFAULT_NOISE,
-      batchSize: DEFAULT_BATCH_SIZE,
+      batchSize: DEFAULT_SGD_BATCH_SIZE,
     }),
     usesMomentum: false,
     usesLookahead: false,
@@ -209,15 +210,14 @@ export const optimizerCatalog: Record<BaseOptimizerKey, OptimizerDefinition> = {
     name: nadam.name,
     optimizer: nadam,
     baseColor: '#f94144',
-    description: 'Nadam adds Nesterov look-ahead to Adam updates.',
+    description: 'Nadam adds Nesterov momentum to Adam updates.',
     defaultParams: makeParams({
       lr: DEFAULT_ADAPTIVE_LR,
       beta1: DEFAULT_BETA1,
       beta2: DEFAULT_BETA2,
     }),
     usesMomentum: false,
-    usesLookahead: true,
-    lookaheadMode: 'nadam',
+    usesLookahead: false,
     controls: [lrControl, beta1Control, beta2Control],
   },
 }

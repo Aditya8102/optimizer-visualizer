@@ -117,6 +117,25 @@ p {
   background: linear-gradient(145deg, #fef8ee, #f4e6d4);
 }
 
+.canvas-tooltip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 250, 242, 0.95);
+  border: 1px solid var(--line);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-9999px, -9999px);
+  transition: opacity 120ms ease;
+  box-shadow: 0 6px 16px rgba(36, 32, 24, 0.18);
+  z-index: 2;
+}
+
 .elevation-scale {
   position: absolute;
   top: 16px;
